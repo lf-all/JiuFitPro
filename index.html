@@ -1,0 +1,1056 @@
+﻿<!DOCTYPE html>
+<html lang="pt-br" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JiuFit PRO | Gestão & Performance</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/dexie@4.0.1/dist/dexie.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0F52BA">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: { 
+                    colors: { navy: { DEFAULT: '#0F52BA', dark: '#1E40AF' } },
+                    borderRadius: { '4xl': '2rem', '5xl': '2.5rem' }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .bg-gradient-blue { background: linear-gradient(90deg, #0F52BA, #1E40AF); }
+        .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); }
+        .dark .glass-card { background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(255, 255, 255, 0.05); }
+        
+        .faixa-branca { border-left: 12px solid #d1d5db; }
+        .faixa-cinza { border-left: 12px solid #6b7280; }
+        .faixa-amarela { border-left: 12px solid #fbbf24; }
+        .faixa-laranja { border-left: 12px solid #f97316; }
+        .faixa-verde { border-left: 12px solid #22c55e; }
+        .faixa-azul { border-left: 12px solid #0F52BA; }
+        .faixa-roxa { border-left: 12px solid #8b5cf6; }
+        .faixa-marrom { border-left: 12px solid #78350f; }
+        .faixa-preta { border-left: 12px solid #1a1a1a; }
+
+        .grau-pill { width: 8px; height: 22px; background: #fbbf24; border-radius: 2px; display: inline-block; margin-left: 3px; border: 1px solid rgba(0,0,0,0.1); }
+        .ready-pulse { animation: pulse-green 2s infinite; border: 2px solid #22c55e !important; }
+        @keyframes pulse-green { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
+        
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #0F52BA; border-radius: 10px; }
+
+        .atleta-check:checked + label { background-color: #0F52BA; color: white; border-color: #0F52BA; transform: scale(1.05); }
+        
+        /* Transição suave para o menu de chamada */
+        #container-chamada { transition: all 0.3s ease-in-out; max-height: 0; overflow: hidden; opacity: 0; }
+        #container-chamada.open { max-height: 1000px; opacity: 1; margin-top: 1.5rem; margin-bottom: 1.5rem; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-gray-950 text-slate-900 dark:text-slate-100 min-h-screen transition-all duration-300 pb-32 font-sans">
+
+    <nav class="bg-gradient-blue text-white shadow-2xl sticky top-0 z-50 px-6 py-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-black tracking-tighter flex items-center gap-2">
+                <i class="fas fa-medal text-amber-400"></i> JIUFIT
+            </h1>
+            <button onclick="toggleDarkMode()" class="w-10 h-10 rounded-xl hover:bg-white/10 flex items-center justify-center transition">
+                <i id="theme-icon" class="fas fa-moon"></i>
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8 space-y-10">
+
+        <section id="view-dashboard" class="view-content space-y-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="glass-card p-8 rounded-5xl shadow-xl border-l-8 border-navy">
+                    <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Total Atletas</p>
+                    <h2 id="dash-alunos" class="text-5xl font-black mt-2">0</h2>
+                </div>
+                <div class="glass-card p-8 rounded-5xl shadow-xl border-l-8 border-emerald-500">
+                    <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Prontos p/ Grau</p>
+                    <h2 id="dash-prontos" class="text-5xl font-black mt-2 text-emerald-500">0</h2>
+                </div>
+                <div onclick="exportarDados()" class="glass-card p-8 rounded-5xl shadow-xl cursor-pointer hover:bg-navy hover:text-white transition group flex flex-col justify-center items-center text-center">
+                    <i class="fas fa-download text-3xl mb-2 text-navy group-hover:text-white"></i>
+                    <p class="text-[10px] font-black uppercase tracking-widest">Exportar</p>
+                </div>
+                <div onclick="document.getElementById('input-import').click()" class="glass-card p-8 rounded-5xl shadow-xl cursor-pointer hover:bg-emerald-600 hover:text-white transition group flex flex-col justify-center items-center text-center">
+                    <i class="fas fa-upload text-3xl mb-2 text-emerald-500 group-hover:text-white"></i>
+                    <p class="text-[10px] font-black uppercase tracking-widest">Importar</p>
+                    <input type="file" id="input-import" class="hidden" accept=".json" onchange="importarDados(this)">
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 glass-card p-8 rounded-5xl shadow-2xl">
+                    <h3 class="text-xl font-black mb-6 flex items-center gap-3 text-navy"><i class="fas fa-chart-line"></i> Frequência Global</h3>
+                    <canvas id="chartEvolucao" height="150"></canvas>
+                </div>
+                <div class="glass-card p-8 rounded-5xl shadow-2xl">
+                    <h3 class="text-xl font-black mb-6 text-center italic text-navy">Distribuição</h3>
+                    <canvas id="chartDoughnut"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-alunos" class="view-content hidden space-y-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-4">
+                <div>
+                    <h2 class="text-4xl font-black tracking-tighter uppercase">Gestão de Tatame</h2>
+                    <p class="text-slate-400 font-bold uppercase text-[10px] tracking-widest">Controle de presença e progressão técnica</p>
+                </div>
+                <div class="flex gap-2 w-full md:w-auto">
+                    <button onclick="toggleMenuChamada()" class="flex-1 md:flex-none bg-emerald-500 text-white px-6 py-4 rounded-3xl font-black shadow-xl hover:bg-emerald-600 transition flex items-center justify-center gap-2">
+                        <i class="fas fa-list-check"></i> LANÇAR CHAMADA
+                    </button>
+                    <button onclick="openModal('modal-aluno')" class="flex-1 md:flex-none bg-navy text-white px-6 py-4 rounded-3xl font-black shadow-xl hover:scale-105 transition flex items-center justify-center gap-2">
+                        <i class="fas fa-plus"></i> NOVO
+                    </button>
+                </div>
+            </div>
+
+            <div id="container-chamada" class="glass-card p-6 rounded-[2.5rem] shadow-xl border-2 border-navy/20 bg-white/50 dark:bg-slate-900/50">
+                <div class="flex flex-col gap-6">
+                    <div>
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-[10px] font-black uppercase text-navy tracking-widest ml-2">Selecione os presentes hoje:</h3>
+                            <button onclick="toggleMenuChamada()" class="text-slate-400 hover:text-red-500"><i class="fas fa-times"></i></button>
+                        </div>
+                        <div id="chamada-lista" class="flex flex-wrap gap-2 max-h-64 overflow-y-auto p-2 custom-scrollbar">
+                            </div>
+                    </div>
+                    <button onclick="confirmarPresencaMassa()" class="w-full bg-navy text-white py-5 rounded-2xl font-black shadow-lg hover:bg-navy-dark transition-all transform active:scale-95 flex items-center justify-center gap-3">
+                        <i class="fas fa-check-double text-xl"></i> CONFIRMAR PRESENÇAS DO DIA
+                    </button>
+                </div>
+            </div>
+
+            <div class="relative max-w-md">
+                <div class="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none text-slate-400">
+                    <i class="fas fa-search"></i>
+                </div>
+                <input type="text" id="filtro-nome" oninput="renderAlunos()" placeholder="Buscar atleta..." class="w-full p-5 pl-14 bg-white dark:bg-slate-800 rounded-3xl border-none shadow-xl focus:ring-2 focus:ring-navy font-bold transition-all">
+            </div>
+
+            <div id="lista-alunos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 pt-4"></div>
+        </section>
+
+        <section id="view-exames" class="view-content hidden space-y-6">
+            <h2 class="text-3xl font-black italic tracking-tighter text-navy uppercase">Agenda de Promoções</h2>
+            <div class="glass-card rounded-[2.5rem] shadow-2xl overflow-hidden overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-navy text-white uppercase text-[10px] tracking-widest">
+                        <tr><th class="p-6">Atleta</th><th class="p-6">Data</th><th class="p-6">Objetivo</th><th class="p-6 text-right">Ação</th></tr>
+                    </thead>
+                    <tbody id="tabela-exames" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="view-inativos" class="view-content hidden space-y-6">
+            <h2 class="text-4xl font-black tracking-tighter text-red-600 uppercase">Ausentes (30 dias+)</h2>
+            <div id="lista-inativos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
+        </section>
+    </main>
+
+    <div class="fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 z-50">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex justify-around p-4 relative">
+                <button onclick="showView('dashboard')" class="nav-btn flex flex-col items-center text-navy" data-view="dashboard">
+                    <i class="fas fa-chart-pie text-xl"></i>
+                    <span class="text-[10px] font-black uppercase mt-1">Início</span>
+                </button>
+                <button onclick="showView('alunos')" class="nav-btn flex flex-col items-center text-slate-400" data-view="alunos">
+                    <i class="fas fa-users text-xl"></i>
+                    <span class="text-[10px] font-black uppercase mt-1">Atletas</span>
+                </button>
+                <button onclick="showView('exames')" class="nav-btn flex flex-col items-center text-slate-400" data-view="exames">
+                    <i class="fas fa-award text-xl"></i>
+                    <span class="text-[10px] font-black uppercase mt-1">Testes</span>
+                </button>
+                <button onclick="showView('inativos')" class="nav-btn flex flex-col items-center text-slate-400" data-view="inativos">
+                    <i class="fas fa-ghost text-xl"></i>
+                    <span class="text-[10px] font-black uppercase mt-1">Inativos</span>
+                </button>
+            </div>
+            <div class="text-center pb-2 opacity-30 hover:opacity-100 transition-opacity">
+                <span class="text-[8px] font-black uppercase tracking-[0.3em] text-slate-500 dark:text-slate-400">powered by lf-all</span>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modal Editar Atleta -->
+    <div id="modal-editar" class="fixed inset-0 bg-black/60 hidden z-[100] flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-lg rounded-5xl p-10 shadow-2xl">
+            <h3 class="text-3xl font-black mb-8 italic text-navy uppercase">Editar Atleta</h3>
+            <form id="form-editar" class="space-y-4">
+                <input type="hidden" id="ed-id">
+                <input type="text" id="ed-nome" placeholder="Nome Completo" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold outline-none focus:ring-2 focus:ring-navy" required>
+                <input type="tel" id="ed-tel" placeholder="WhatsApp (DDD + Número)" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold outline-none focus:ring-2 focus:ring-navy" required>
+                <div class="grid grid-cols-2 gap-4">
+                    <select id="ed-faixa" class="p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold outline-none">
+                        <option value="branca">Branca</option><option value="cinza">Cinza</option><option value="amarela">Amarela</option>
+                        <option value="laranja">Laranja</option><option value="verde">Verde</option><option value="azul">Azul</option>
+                        <option value="roxa">Roxa</option><option value="marrom">Marrom</option><option value="preta">Preta</option>
+                    </select>
+                    <input type="number" id="ed-graus" placeholder="Graus" min="0" max="4" class="p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Aulas na faixa</label>
+                        <input type="number" id="ed-aulas" min="0" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold mt-1">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Data de promoção</label>
+                        <input type="date" id="ed-promocao" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold mt-1">
+                    </div>
+                </div>
+                <div class="flex gap-4 pt-4">
+                    <button type="submit" class="flex-1 bg-navy text-white py-5 rounded-3xl font-black shadow-xl">SALVAR</button>
+                    <button type="button" onclick="closeModal('modal-editar')" class="px-4 text-slate-400 font-bold uppercase text-[10px]">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Novo Aluno -->
+    <div id="modal-aluno" class="fixed inset-0 bg-black/60 hidden z-[100] flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-lg rounded-5xl p-10 shadow-2xl">
+            <h3 class="text-3xl font-black mb-8 italic text-navy uppercase">Matrícula Atleta</h3>
+            <form id="form-aluno" class="space-y-4">
+                <input type="text" id="in-nome" placeholder="Nome Completo" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold outline-none focus:ring-2 focus:ring-navy" required>
+                <input type="tel" id="in-tel" placeholder="WhatsApp (DDD + Número)" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold outline-none focus:ring-2 focus:ring-navy" required>
+                <div class="grid grid-cols-2 gap-4">
+                    <select id="in-faixa" class="p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold outline-none">
+                        <option value="branca">Branca</option><option value="cinza">Cinza</option><option value="amarela">Amarela</option>
+                        <option value="laranja">Laranja</option><option value="verde">Verde</option><option value="azul">Azul</option>
+                        <option value="roxa">Roxa</option><option value="marrom">Marrom</option><option value="preta">Preta</option>
+                    </select>
+                    <input type="number" id="in-graus" placeholder="Graus" min="0" max="4" class="p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold">
+                </div>
+                <div class="flex gap-4 pt-4">
+                    <button type="submit" class="flex-1 bg-navy text-white py-5 rounded-3xl font-black shadow-xl">SALVAR</button>
+                    <button type="button" onclick="closeModal('modal-aluno')" class="px-4 text-slate-400 font-bold uppercase text-[10px]">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ✅ NOVO: Modal Agendar Exame/Promoção -->
+    <div id="modal-agendar" class="fixed inset-0 bg-black/60 hidden z-[100] flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-lg rounded-5xl p-10 shadow-2xl">
+            <h3 class="text-3xl font-black mb-2 italic text-navy uppercase">Agendar Promoção</h3>
+            <p id="modal-agendar-info" class="text-slate-400 font-bold text-sm mb-8"></p>
+            <form id="form-agendar" class="space-y-4">
+                <input type="hidden" id="ag-aluno-id">
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Data do Exame</label>
+                    <input type="date" id="ag-data" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold outline-none focus:ring-2 focus:ring-navy" required>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Objetivo (Faixa)</label>
+                    <select id="ag-objetivo" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none font-bold outline-none focus:ring-2 focus:ring-navy text-navy">
+                        <option value="Faixa Cinza">Cinza</option>
+                        <option value="Faixa Amarela">Amarela</option>
+                        <option value="Faixa Laranja">Laranja</option>
+                        <option value="Faixa Verde">Verde</option>
+                        <option value="Faixa Azul">Azul</option>
+                        <option value="Faixa Roxa">Roxa</option>
+                        <option value="Faixa Marrom">Marrom</option>
+                        <option value="Faixa Preta">Preta</option>
+                    </select>
+                </div>
+                <div class="flex gap-4 pt-4">
+                    <button type="submit" class="flex-1 bg-navy text-white py-5 rounded-3xl font-black shadow-xl">CONFIRMAR</button>
+                    <button type="button" onclick="closeModal('modal-agendar')" class="px-4 text-slate-400 font-bold uppercase text-[10px]">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const db = new Dexie("JiuFitPRO_V12_Official");
+        db.version(1).stores({
+            alunos: '++id, nome, tel, faixaCor, graus, dataPromocao, aulasTotais, ultimaAtividade',
+            exames: '++id, alunoId, data, objetivoFaixa'
+        });
+        // v2: adiciona tabela de presenças individuais (dados existentes preservados)
+        db.version(2).stores({
+            alunos: '++id, nome, tel, faixaCor, graus, dataPromocao, aulasTotais, ultimaAtividade',
+            exames: '++id, alunoId, data, objetivoFaixa',
+            presencas: '++id, alunoId, data'
+        });
+
+        const REQUISITOS = {
+            branca:  { aulasGrau: 30,  diasTotal: 0,    prox: 'cinza',   corHex: '#d1d5db' },
+            cinza:   { aulasGrau: 45,  diasTotal: 180,  prox: 'amarela', corHex: '#6b7280' },
+            amarela: { aulasGrau: 50,  diasTotal: 365,  prox: 'laranja', corHex: '#fbbf24' },
+            laranja: { aulasGrau: 60,  diasTotal: 365,  prox: 'verde',   corHex: '#f97316' },
+            verde:   { aulasGrau: 70,  diasTotal: 365,  prox: 'azul',    corHex: '#22c55e' },
+            azul:    { aulasGrau: 65,  diasTotal: 540,  prox: 'roxa',    corHex: '#0F52BA' },
+            roxa:    { aulasGrau: 70,  diasTotal: 540,  prox: 'marrom',  corHex: '#8b5cf6' },
+            marrom:  { aulasGrau: 75,  diasTotal: 365,  prox: 'preta',   corHex: '#78350f' },
+            preta:   { aulasGrau: 999, diasTotal: 1095, prox: 'preta',   corHex: '#1a1a1a' }
+        };
+
+        // Faixas válidas para validação de import
+        const FAIXAS_VALIDAS = new Set(Object.keys(REQUISITOS));
+
+        // ─── Segurança: escape de HTML para evitar XSS ───────────────────────────────
+        function esc(str) {
+            if (str == null) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#x27;');
+        }
+
+        // ─── Segurança: sanitiza número de telefone para URL WhatsApp ───────────────
+        function telSeguro(tel) {
+            const numeros = String(tel).replace(/\D/g, '');
+            // Aceita apenas dígitos, entre 10 e 13 caracteres (DDD + número BR)
+            if (/^\d{10,13}$/.test(numeros)) return numeros;
+            return '';
+        }
+
+        // ─── Helpers ─────────────────────────────────────────────────────────────────
+        const MS_DIA = 1000 * 60 * 60 * 24;
+        function diasDesde(dataISO) {
+            return Math.max(0, Math.floor((Date.now() - new Date(dataISO).getTime()) / MS_DIA));
+        }
+
+        function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+        function calcularProntidao(a) {
+            const req = REQUISITOS[a.faixaCor];
+            if (!req) return { prontoGrau: false, prontoFaixa: false };
+            const diasNaFaixa = diasDesde(a.dataPromocao);
+            const prontoGrau  = a.graus < 4 && a.aulasTotais >= req.aulasGrau;
+            const prontoFaixa = a.graus >= 4 && a.aulasTotais >= req.aulasGrau && diasNaFaixa >= req.diasTotal;
+            return { prontoGrau, prontoFaixa };
+        }
+
+        // ─── Rate-limit para aula rápida (evita duplo-clique) ───────────────────────
+        const _aulaLock = new Set();
+        async function aulaRapida(id) {
+            if (_aulaLock.has(id)) return;
+            _aulaLock.add(id);
+            try {
+                const al = await db.alunos.get(id);
+                if (!al) return;
+                const agora3 = new Date();
+                const dataStr3 = agora3.toISOString().split('T')[0];
+                await db.transaction('rw', db.alunos, db.presencas, async () => {
+                    await Promise.all([
+                        db.alunos.update(id, {
+                            aulasTotais: al.aulasTotais + 1,
+                            ultimaAtividade: agora3.toISOString()
+                        }),
+                        db.presencas.add({ alunoId: id, data: dataStr3 })
+                    ]);
+                });
+                invalidarCache();
+                _dashHash = null; // força atualização do gráfico
+                renderAlunos();
+            } finally {
+                setTimeout(() => _aulaLock.delete(id), 800);
+            }
+        }
+
+        // ─── UI Helpers ──────────────────────────────────────────────────────────────
+        function toggleMenuChamada() {
+            const el = document.getElementById('container-chamada');
+            el.classList.toggle('open');
+            if (el.classList.contains('open')) renderChamada();
+        }
+
+        function showView(id) {
+            document.querySelectorAll('.view-content').forEach(v => v.classList.add('hidden'));
+            document.getElementById(`view-${id}`).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-navy'); btn.classList.add('text-slate-400');
+                if (btn.dataset.view === id) btn.classList.replace('text-slate-400', 'text-navy');
+            });
+            if (id === 'alunos')    { renderChamada(); renderCards(); }
+            if (id === 'exames')    renderExames();
+            if (id === 'dashboard') updateDashboard();
+            if (id === 'inativos')  renderInativos();
+        }
+
+        function openModal(id)  { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem('jiufit-theme', isDark ? 'dark' : 'light'); } catch(e) {}
+        }
+        // Restaurar tema salvo
+        try {
+            if (localStorage.getItem('jiufit-theme') === 'dark') {
+                document.documentElement.classList.add('dark');
+            }
+        } catch(e) {}
+
+        // ─── Render separado: lista de chamada e grid de cards ───────────────────────
+
+        // Cache da última query para evitar re-renders desnecessários
+        let _cacheAlunos = null;
+        async function getAlunos(forceRefresh = false) {
+            if (!_cacheAlunos || forceRefresh) {
+                _cacheAlunos = await db.alunos.toArray();
+            }
+            return _cacheAlunos;
+        }
+        function invalidarCache() { _cacheAlunos = null; }
+
+        async function renderChamada() {
+            const todos = await getAlunos();
+            const frag  = document.createDocumentFragment();
+            [...todos].sort((a, b) => a.nome.localeCompare(b.nome)).forEach(a => {
+                const wrap  = document.createElement('div');
+                wrap.className = 'relative';
+                const inp   = document.createElement('input');
+                inp.type    = 'checkbox';
+                inp.id      = `check-${a.id}`;
+                inp.value   = a.id;
+                inp.className = 'atleta-check hidden';
+                const lbl   = document.createElement('label');
+                lbl.htmlFor = `check-${a.id}`;
+                lbl.className = 'block px-4 py-2 border-2 border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs cursor-pointer hover:border-navy transition-all whitespace-nowrap';
+                lbl.textContent = a.nome; // textContent → sem XSS
+                wrap.appendChild(inp);
+                wrap.appendChild(lbl);
+                frag.appendChild(wrap);
+            });
+            const lista = document.getElementById('chamada-lista');
+            lista.innerHTML = '';
+            lista.appendChild(frag);
+        }
+
+        // Debounce para o filtro de busca
+        let _filtroTimer = null;
+        function renderAlunos() {
+            clearTimeout(_filtroTimer);
+            _filtroTimer = setTimeout(renderCards, 200);
+        }
+
+        async function renderCards() {
+            const termo    = document.getElementById('filtro-nome').value.toLowerCase().trim();
+            const todos    = await getAlunos();
+            const filtrados = termo ? todos.filter(a => a.nome.toLowerCase().includes(termo)) : todos;
+            const container = document.getElementById('lista-alunos');
+            const frag      = document.createDocumentFragment();
+
+            filtrados.forEach(a => {
+                const req = REQUISITOS[a.faixaCor] || REQUISITOS['branca'];
+                const { prontoGrau, prontoFaixa } = calcularProntidao(a);
+
+                const card = document.createElement('div');
+                card.className = `glass-card p-8 rounded-5xl shadow-xl transition-all flex flex-col justify-between h-full faixa-${esc(a.faixaCor)}${prontoGrau || prontoFaixa ? ' ready-pulse' : ''}`;
+
+                const grausHtml = '<div class="grau-pill"></div>'.repeat(Math.min(a.graus, 4));
+                const telNum    = telSeguro(a.tel);
+                const waLink    = telNum ? `https://wa.me/55${telNum}` : '#';
+
+                // Botão de progressão: grau ou faixa
+                let btnProgressao;
+                if (a.graus < 4) {
+                    btnProgressao = `<button onclick="adicionarGrau(${a.id})" ${!prontoGrau ? 'disabled' : ''} class="flex-1 ${prontoGrau ? 'bg-amber-500 shadow-md' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'} text-[9px] text-white font-black py-4 rounded-2xl transition uppercase">Adicionar Grau</button>`;
+                } else {
+                    btnProgressao = `<button onclick="abrirAgendar(${a.id})" ${!prontoFaixa ? 'disabled' : ''} class="flex-1 ${prontoFaixa ? 'bg-navy shadow-md' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'} text-[9px] text-white font-black py-4 rounded-2xl transition uppercase">Agendar Faixa</button>`;
+                }
+
+                // innerHTML do card usa esc() em todos os dados do usuário
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <h4 class="font-black text-2xl tracking-tighter leading-tight break-words pr-2 w-full">${esc(a.nome)}</h4>
+                            <div class="flex gap-2 flex-shrink-0">
+                                <button onclick="abrirEditar(${a.id})" class="w-10 h-10 bg-slate-200 dark:bg-slate-700 text-slate-500 rounded-xl flex items-center justify-center shadow active:scale-90 transition hover:bg-amber-400 hover:text-white">
+                                    <i class="fas fa-pen text-xs"></i>
+                                </button>
+                                <button onclick="aulaRapida(${a.id})" class="w-10 h-10 bg-navy text-white rounded-xl flex items-center justify-center shadow-lg active:scale-90 transition">
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mb-4 flex gap-1 h-6">${grausHtml}</div>
+                    </div>
+                    <div class="bg-slate-100 dark:bg-slate-900/50 p-4 rounded-3xl mb-6 grid grid-cols-3 gap-2 text-center font-bold">
+                        <div><p class="text-[8px] text-slate-400 uppercase">Aulas</p><span class="text-xs ${a.aulasTotais >= req.aulasGrau ? 'text-emerald-500' : ''}">${a.aulasTotais}/${req.aulasGrau}</span></div>
+                        <div><p class="text-[8px] text-slate-400 uppercase">Graus</p><span class="text-xs">${a.graus}/4</span></div>
+                        <div><p class="text-[8px] text-slate-400 uppercase">WhatsApp</p><a href="${esc(waLink)}" target="_blank" rel="noopener noreferrer" class="text-emerald-500"><i class="fab fa-whatsapp"></i></a></div>
+                    </div>
+                    <div class="flex gap-2 mt-auto">
+                        ${btnProgressao}
+                        <button onclick="deletarAluno(${a.id})" class="p-4 text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-2xl transition"><i class="fas fa-trash"></i></button>
+                    </div>`;
+                frag.appendChild(card);
+            });
+
+            container.innerHTML = '';
+            container.appendChild(frag);
+        }
+
+        // ─── Cadastro de Aluno ───────────────────────────────────────────────────────
+        document.getElementById('form-aluno').onsubmit = async (e) => {
+            e.preventDefault();
+            const nome  = document.getElementById('in-nome').value.trim();
+            const tel   = document.getElementById('in-tel').value.trim();
+            const faixa = document.getElementById('in-faixa').value;
+            const graus = Math.min(4, Math.max(0, parseInt(document.getElementById('in-graus').value) || 0));
+
+            if (!nome || nome.length > 100) return alert('Nome inválido.');
+            if (!FAIXAS_VALIDAS.has(faixa))  return alert('Faixa inválida.');
+
+            await db.alunos.add({
+                nome, tel, faixaCor: faixa, graus,
+                aulasTotais: 0,
+                ultimaAtividade: new Date().toISOString(),
+                dataPromocao:    new Date().toISOString()
+            });
+            invalidarCache();
+            e.target.reset();
+            closeModal('modal-aluno');
+            renderCards();
+            renderChamada();
+            updateDashboard();
+        };
+
+        // ─── Chamada em Massa ────────────────────────────────────────────────────────
+        async function confirmarPresencaMassa() {
+            const selecionados = [...document.querySelectorAll('.atleta-check:checked')];
+            if (selecionados.length === 0) return alert('Nenhum atleta selecionado.');
+
+            const ids    = selecionados.map(c => parseInt(c.value));
+            const agora4 = new Date();
+            const agoraISO = agora4.toISOString();
+            const dataStr4 = agoraISO.split('T')[0];
+
+            // Transação atômica: se qualquer update falhar, tudo é revertido
+            const alunos4 = await db.alunos.bulkGet(ids);
+            await db.transaction('rw', db.alunos, db.presencas, async () => {
+                await Promise.all([
+                    ...alunos4.map((al, i) => {
+                        if (!al) return;
+                        return db.alunos.update(ids[i], {
+                            aulasTotais: al.aulasTotais + 1,
+                            ultimaAtividade: agoraISO
+                        });
+                    }),
+                    ...ids.map(id => db.presencas.add({ alunoId: id, data: dataStr4 }))
+                ]);
+            });
+            _dashHash = null; // força atualização do gráfico
+
+            invalidarCache();
+            toggleMenuChamada();
+            renderCards();
+            alert('Chamada concluída!');
+        }
+
+        // ─── Abrir modal de agendar exame ────────────────────────────────────────────
+        async function abrirAgendar(id) {
+            const al = await db.alunos.get(id);
+            if (!al) return;
+            const req      = REQUISITOS[al.faixaCor];
+            const proxFaixa = capitalize(req.prox);
+
+            document.getElementById('ag-aluno-id').value = id;
+            document.getElementById('modal-agendar-info').textContent =
+                `${al.nome} · ${capitalize(al.faixaCor)} 4º grau → ${proxFaixa}`;
+
+            const selectObjetivo = document.getElementById('ag-objetivo');
+            selectObjetivo.value = `Faixa ${proxFaixa}`;
+            if (!selectObjetivo.value) selectObjetivo.selectedIndex = selectObjetivo.options.length - 1;
+
+            const hoje = new Date().toISOString().split('T')[0];
+            document.getElementById('ag-data').min   = hoje;
+            document.getElementById('ag-data').value = hoje;
+
+            openModal('modal-agendar');
+        }
+
+        document.getElementById('form-agendar').onsubmit = async (e) => {
+            e.preventDefault();
+            const alunoId  = parseInt(document.getElementById('ag-aluno-id').value);
+            const data     = document.getElementById('ag-data').value;
+            const objetivo = document.getElementById('ag-objetivo').value;
+
+            if (!alunoId || isNaN(alunoId)) return;
+            if (!data) return alert('Selecione uma data.');
+
+            const existente = await db.exames.where('alunoId').equals(alunoId).first();
+            if (existente) {
+                await db.exames.update(existente.id, { data, objetivoFaixa: objetivo });
+            } else {
+                await db.exames.add({ alunoId, data, objetivoFaixa: objetivo });
+            }
+            closeModal('modal-agendar');
+            showView('exames');
+        };
+
+        // ─── Render Exames ───────────────────────────────────────────────────────────
+        async function renderExames() {
+            const [exames, todosAlunos] = await Promise.all([
+                db.exames.toArray(),
+                db.alunos.toArray()
+            ]);
+            const mapaAlunos = new Map(todosAlunos.map(a => [a.id, a]));
+            const tbody = document.getElementById('tabela-exames');
+
+            if (exames.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-slate-400 font-bold">Nenhum exame agendado.</td></tr>`;
+                return;
+            }
+
+            exames.sort((a, b) => new Date(a.data) - new Date(b.data));
+            const frag = document.createDocumentFragment();
+
+            exames.forEach(ex => {
+                const al = mapaAlunos.get(ex.alunoId);
+                if (!al) return;
+                const dataFormatada = new Date(ex.data + 'T00:00:00').toLocaleDateString('pt-BR');
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition';
+                tr.innerHTML = `
+                    <td class="p-6 font-black">${esc(al.nome)}</td>
+                    <td class="p-6 font-bold text-slate-500">${esc(dataFormatada)}</td>
+                    <td class="p-6"><span class="px-3 py-1 bg-navy/10 text-navy dark:bg-navy/30 dark:text-blue-300 rounded-full text-[10px] font-black uppercase">${esc(ex.objetivoFaixa)}</span></td>
+                    <td class="p-6 text-right">
+                        <button onclick="concluirPromocao(${ex.id}, ${ex.alunoId})" class="px-4 py-2 bg-emerald-500 text-white rounded-xl text-[10px] font-black hover:bg-emerald-600 transition mr-2">
+                            <i class="fas fa-check mr-1"></i> Concluir
+                        </button>
+                        <button onclick="cancelarExame(${ex.id})" class="p-2 text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>`;
+                frag.appendChild(tr);
+            });
+
+            tbody.innerHTML = '';
+            tbody.appendChild(frag);
+        }
+
+        async function concluirPromocao(exameId, alunoId) {
+            if (!confirm('Confirmar promoção de faixa?')) return;
+            const al  = await db.alunos.get(alunoId);
+            const req = REQUISITOS[al.faixaCor];
+            await db.alunos.update(alunoId, {
+                faixaCor: req.prox, graus: 0, aulasTotais: 0,
+                dataPromocao:    new Date().toISOString(),
+                ultimaAtividade: new Date().toISOString()
+            });
+            await db.exames.delete(exameId);
+            invalidarCache();
+            renderExames();
+            updateDashboard();
+        }
+
+        async function cancelarExame(exameId) {
+            if (!confirm('Cancelar este agendamento?')) return;
+            await db.exames.delete(exameId);
+            renderExames();
+        }
+
+        // ─── Render Inativos ─────────────────────────────────────────────────────────
+        async function renderInativos() {
+            const todos     = await getAlunos(); // cache já foi invalidado por quem mudou dados
+            const container = document.getElementById('lista-inativos');
+            const inativos  = todos.filter(a => diasDesde(a.ultimaAtividade) >= 30)
+                                   .sort((a, b) => diasDesde(b.ultimaAtividade) - diasDesde(a.ultimaAtividade));
+
+            if (inativos.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-16">
+                        <i class="fas fa-check-circle text-5xl text-emerald-500 mb-4"></i>
+                        <p class="font-black text-xl text-slate-400">Todos os atletas estão ativos!</p>
+                    </div>`;
+                return;
+            }
+
+            const frag = document.createDocumentFragment();
+            inativos.forEach(a => {
+                const dias     = diasDesde(a.ultimaAtividade);
+                const urgencia = dias >= 60 ? 'border-red-500 bg-red-50 dark:bg-red-900/10'
+                               : 'border-orange-400 bg-orange-50 dark:bg-orange-900/10';
+                const telNum   = telSeguro(a.tel);
+                const waLink   = telNum ? `https://wa.me/55${telNum}` : '#';
+
+                const card = document.createElement('div');
+                card.className = `glass-card p-8 rounded-5xl shadow-xl border-l-8 ${urgencia} flex flex-col gap-4`;
+                card.innerHTML = `
+                    <div>
+                        <h4 class="font-black text-2xl tracking-tighter leading-tight">${esc(a.nome)}</h4>
+                        <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest mt-1">
+                            Faixa ${esc(capitalize(a.faixaCor))} · ${a.graus} grau${a.graus !== 1 ? 's' : ''}
+                        </p>
+                    </div>
+                    <div class="bg-slate-100 dark:bg-slate-900/50 p-4 rounded-3xl flex justify-between items-center">
+                        <div>
+                            <p class="text-[8px] text-slate-400 uppercase font-black">Última aula</p>
+                            <p class="font-black text-sm">${new Date(a.ultimaAtividade).toLocaleDateString('pt-BR')}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[8px] text-slate-400 uppercase font-black">Ausente há</p>
+                            <p class="font-black text-lg ${dias >= 60 ? 'text-red-500' : 'text-orange-500'}">${dias} dias</p>
+                        </div>
+                    </div>
+                    <a href="${esc(waLink)}" target="_blank" rel="noopener noreferrer"
+                       class="w-full bg-emerald-500 text-white py-4 rounded-2xl font-black text-center text-sm hover:bg-emerald-600 transition flex items-center justify-center gap-2">
+                        <i class="fab fa-whatsapp text-lg"></i> Contatar via WhatsApp
+                    </a>`;
+                frag.appendChild(card);
+            });
+
+            container.innerHTML = '';
+            container.appendChild(frag);
+        }
+
+        // ─── Dashboard ───────────────────────────────────────────────────────────────
+        let _dashHash = null;
+        async function updateDashboard() {
+            const alunos = await getAlunos(true);
+            let prontos  = 0;
+            const stats  = {};
+            Object.keys(REQUISITOS).forEach(f => stats[f] = 0);
+
+            alunos.forEach(a => {
+                const { prontoGrau, prontoFaixa } = calcularProntidao(a);
+                if (prontoGrau || prontoFaixa) prontos++;
+                if (stats[a.faixaCor] !== undefined) stats[a.faixaCor]++;
+            });
+
+            document.getElementById('dash-alunos').innerText  = alunos.length;
+            document.getElementById('dash-prontos').innerText = prontos;
+
+            // Carregar presenças das últimas 8 semanas (só as necessárias, não tudo)
+            const hoje5 = new Date();
+            const corte8sem = new Date(hoje5);
+            corte8sem.setDate(hoje5.getDate() - 55); // 8 semanas atrás
+            corte8sem.setHours(0,0,0,0);
+            const corteStr = corte8sem.toISOString().split('T')[0];
+            // Filtra pelo índice 'data' no IndexedDB — evita trazer todo o histórico
+            const presencasRecentes = await db.presencas
+                .where('data').aboveOrEqual(corteStr).toArray();
+
+            // Monta os 8 buckets em uma única passagem
+            const semanas = [];
+            const contagensSemanas = new Array(8).fill(0);
+            const bucketInicio = [];
+            for (let s = 7; s >= 0; s--) {
+                const ini = new Date(hoje5);
+                ini.setDate(hoje5.getDate() - s * 7 - 6);
+                ini.setHours(0,0,0,0);
+                bucketInicio.push(ini);
+                semanas.push(`${ini.getDate().toString().padStart(2,'0')}/${(ini.getMonth()+1).toString().padStart(2,'0')}`);
+            }
+            presencasRecentes.forEach(p => {
+                const d = new Date(p.data + 'T00:00:00').getTime();
+                for (let i = 0; i < 8; i++) {
+                    const ini = bucketInicio[i].getTime();
+                    const fim = ini + 6 * MS_DIA + 86399999;
+                    if (d >= ini && d <= fim) { contagensSemanas[i]++; break; }
+                }
+            });
+
+            // Hash agora inclui presenças para garantir atualização do gráfico
+            const novoHash = JSON.stringify(stats) + '|' + contagensSemanas.join(',');
+            if (novoHash === _dashHash) return;
+            _dashHash = novoHash;
+
+            if (window.c1) window.c1.destroy();
+            window.c1 = new Chart(document.getElementById('chartEvolucao'), {
+                type: 'line',
+                data: { labels: semanas, datasets: [{ label: 'Presenças', data: contagensSemanas, borderColor: '#0F52BA', backgroundColor: 'rgba(15,82,186,0.1)', fill: true, tension: 0.4 }] },
+                options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+            });
+
+            if (window.c2) window.c2.destroy();
+            window.c2 = new Chart(document.getElementById('chartDoughnut'), {
+                type: 'doughnut',
+                data: { labels: Object.keys(stats).map(s => s.toUpperCase()), datasets: [{ data: Object.values(stats), backgroundColor: Object.keys(stats).map(f => REQUISITOS[f].corHex), borderWidth: 0 }] },
+                options: { cutout: '80%', plugins: { legend: { display: false } } }
+            });
+        }
+
+        // ─── Grau / Deleção ──────────────────────────────────────────────────────────
+        async function adicionarGrau(id) {
+            const al = await db.alunos.get(id);
+            if (!al || al.graus >= 4) return;
+            await db.alunos.update(id, { graus: al.graus + 1, aulasTotais: 0 });
+            invalidarCache();
+            renderCards();
+            updateDashboard();
+        }
+
+        async function deletarAluno(id) {
+            if (!confirm('Apagar registro permanentemente?')) return;
+            await db.alunos.delete(id);
+            await db.exames.where('alunoId').equals(id).delete();
+            await db.presencas.where('alunoId').equals(id).delete();
+            invalidarCache();
+            renderCards();
+            renderChamada();
+            updateDashboard();
+        }
+
+        // ─── Export / Import ─────────────────────────────────────────────────────────
+        async function exportarDados() {
+            const backup = { alunos: await db.alunos.toArray(), exames: await db.exames.toArray(), presencas: await db.presencas.toArray() };
+            const a = document.createElement('a');
+            a.href     = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+            a.download = `jiufit_backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+        }
+
+        async function importarDados(input) {
+            const file = input.files[0];
+            if (!file) return;
+            // Limita tamanho do arquivo: 5 MB
+            if (file.size > 5 * 1024 * 1024) return alert('Arquivo muito grande. Máximo 5 MB.');
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                let data;
+                try {
+                    data = JSON.parse(e.target.result);
+                } catch {
+                    return alert('Arquivo inválido. Selecione um backup JiuFit (.json).');
+                }
+
+                // Validação básica do schema
+                if (!data || typeof data !== 'object' || !Array.isArray(data.alunos)) {
+                    return alert('Formato de backup não reconhecido.');
+                }
+
+                // Valida cada aluno antes de importar
+                const alunosValidos = data.alunos.filter(a =>
+                    a && typeof a.nome === 'string' && a.nome.trim() &&
+                    FAIXAS_VALIDAS.has(a.faixaCor) &&
+                    typeof a.aulasTotais === 'number'
+                );
+
+                if (alunosValidos.length === 0 && data.alunos.length > 0) {
+                    return alert('Nenhum registro válido encontrado no backup.');
+                }
+
+                await db.alunos.clear();
+                await db.exames.clear();
+                await db.presencas.clear();
+                await db.alunos.bulkAdd(alunosValidos.map(({ id, ...al }) => al));
+                if (Array.isArray(data.exames)) {
+                    const examesValidos = data.exames.filter(ex =>
+                        ex && typeof ex.alunoId === 'number' && typeof ex.data === 'string'
+                    );
+                    await db.exames.bulkAdd(examesValidos.map(({ id, ...ex }) => ex));
+                }
+                if (Array.isArray(data.presencas)) {
+                    const presencasValidas = data.presencas.filter(p =>
+                        p && typeof p.alunoId === 'number' && typeof p.data === 'string'
+                    );
+                    await db.presencas.bulkAdd(presencasValidas.map(({ id, ...p }) => p));
+                }
+                location.reload();
+            };
+            reader.readAsText(file);
+            // Limpa o input para permitir re-importação do mesmo arquivo
+            input.value = '';
+        }
+
+        // ─── Editar Atleta ────────────────────────────────────────────────────────
+        async function abrirEditar(id) {
+            const al = await db.alunos.get(id);
+            if (!al) return;
+            document.getElementById('ed-id').value     = id;
+            document.getElementById('ed-nome').value   = al.nome;
+            document.getElementById('ed-tel').value    = al.tel;
+            document.getElementById('ed-faixa').value  = al.faixaCor;
+            document.getElementById('ed-graus').value  = al.graus;
+            document.getElementById('ed-aulas').value  = al.aulasTotais;
+            document.getElementById('ed-promocao').value = al.dataPromocao
+                ? al.dataPromocao.split('T')[0] : new Date().toISOString().split('T')[0];
+            openModal('modal-editar');
+        }
+
+        document.getElementById('form-editar').onsubmit = async (e) => {
+            e.preventDefault();
+            const id    = parseInt(document.getElementById('ed-id').value);
+            const nome  = document.getElementById('ed-nome').value.trim();
+            const tel   = document.getElementById('ed-tel').value.trim();
+            const faixa = document.getElementById('ed-faixa').value;
+            const graus = Math.min(4, Math.max(0, parseInt(document.getElementById('ed-graus').value) || 0));
+            const aulas = Math.max(0, parseInt(document.getElementById('ed-aulas').value) || 0);
+            const promocaoVal = document.getElementById('ed-promocao').value;
+
+            if (!nome || nome.length > 100) return alert('Nome inválido.');
+            if (!FAIXAS_VALIDAS.has(faixa))  return alert('Faixa inválida.');
+
+            await db.alunos.update(id, {
+                nome, tel,
+                faixaCor: faixa,
+                graus,
+                aulasTotais: aulas,
+                dataPromocao: promocaoVal ? new Date(promocaoVal).toISOString() : new Date().toISOString()
+            });
+            invalidarCache();
+            _dashHash = null;
+            closeModal('modal-editar');
+            renderCards();
+            updateDashboard();
+        };
+
+        // ─── Init ────────────────────────────────────────────────────────────────────
+        window.onload = () => showView('dashboard');
+    </script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(registration => {
+        console.log('✅ Service Worker registrado com sucesso:', registration.scope);
+        
+        // Detecta atualização disponível
+        registration.addEventListener('updatefound', () => {
+          const newWorker = registration.installing;
+          newWorker.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              if (confirm('Nova versão disponível! Atualizar agora?')) {
+                window.location.reload();
+              }
+            }
+          });
+        });
+      })
+      .catch(err => console.error('❌ Erro ao registrar Service Worker:', err));
+  });
+}
+</script>
+
+<!-- POP-UP DE INSTALAÇÃO DA PWA (adicionado sem alterar o restante) -->
+<script>
+(function() {
+  let deferredPrompt = null;
+  const isPWAInstalled = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  
+  if (isPWAInstalled) return;
+
+  const popup = document.createElement('div');
+  popup.id = 'pwa-install-popup';
+  popup.innerHTML = `
+    <div style="
+      position: fixed;
+      bottom: 90px;
+      left: 20px;
+      right: 20px;
+      max-width: 350px;
+      background: white;
+      color: #0F172A;
+      border-radius: 2rem;
+      box-shadow: 0 20px 35px -10px rgba(0,0,0,0.3);
+      z-index: 9999;
+      padding: 1.2rem 1.5rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      transition: all 0.3s ease;
+      transform: translateY(120%);
+      opacity: 0;
+      pointer-events: none;
+      border: 1px solid #e2e8f0;
+      backdrop-filter: blur(10px);
+      background: rgba(255,255,255,0.95);
+    ">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+        <i class="fas fa-mobile-alt" style="font-size: 28px; color: #0F52BA;"></i>
+        <strong style="font-size: 1.2rem; font-weight: 800;">Instalar JiuFit PRO</strong>
+      </div>
+      <p style="margin: 0 0 16px 0; font-size: 0.85rem; line-height: 1.4;">Instale este app no seu dispositivo para acesso rápido e funcionamento offline.</p>
+      <div style="display: flex; gap: 12px;">
+        <button id="pwa-install-btn" style="
+          background: #0F52BA;
+          color: white;
+          border: none;
+          padding: 10px 20px;
+          border-radius: 40px;
+          font-weight: bold;
+          cursor: pointer;
+          flex: 1;
+        ">Instalar</button>
+        <button id="pwa-close-btn" style="
+          background: #e2e8f0;
+          color: #1e293b;
+          border: none;
+          padding: 10px 20px;
+          border-radius: 40px;
+          font-weight: bold;
+          cursor: pointer;
+        ">Agora não</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(popup);
+
+  const popupDiv = popup.firstElementChild;
+  const installBtn = document.getElementById('pwa-install-btn');
+  const closeBtn = document.getElementById('pwa-close-btn');
+
+  function showPopup() {
+    if (popupDiv) {
+      popupDiv.style.transform = 'translateY(0)';
+      popupDiv.style.opacity = '1';
+      popupDiv.style.pointerEvents = 'auto';
+    }
+  }
+
+  function hidePopup() {
+    if (popupDiv) {
+      popupDiv.style.transform = 'translateY(120%)';
+      popupDiv.style.opacity = '0';
+      popupDiv.style.pointerEvents = 'none';
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    const popupClosed = localStorage.getItem('pwa-install-closed');
+    if (!popupClosed) {
+      showPopup();
+    }
+  });
+
+  installBtn.addEventListener('click', async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        console.log('Usuário aceitou instalação');
+      }
+      deferredPrompt = null;
+    }
+    hidePopup();
+    localStorage.setItem('pwa-install-closed', 'true');
+  });
+
+  closeBtn.addEventListener('click', () => {
+    hidePopup();
+    localStorage.setItem('pwa-install-closed', 'true');
+  });
+})();
+</script>
+
+</body>
+</html>
