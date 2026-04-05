@@ -48,7 +48,7 @@ A versão web funciona como um app instalável direto pelo navegador, sem precis
 
 ### Android — Google Chrome
 
-1. Acesse **https://SEU_USUARIO.github.io/jiufit/** no Chrome
+1. Acesse **https://lf-all.github.io/jiufit/** no Chrome
 2. Aguarde carregar completamente
 3. Um banner aparecerá na parte inferior: **"Adicionar à tela inicial"** — toque nele
 4. Se o banner não aparecer: toque no menu **⋮** (três pontos) → **"Adicionar à tela inicial"**
@@ -60,7 +60,7 @@ O ícone do JiuFit PRO aparecerá na sua tela inicial como um app normal. ✅
 
 > ⚠️ No iOS o Safari é obrigatório — o Chrome não suporta instalação de PWA no iPhone.
 
-1. Abra **https://SEU_USUARIO.github.io/jiufit/** no **Safari**
+1. Abra **https://lf-all.github.io/jiufit/** no **Safari**
 2. Toque no botão de compartilhar **⬆** (barra inferior do Safari)
 3. Role a lista para baixo e toque em **"Adicionar à Tela de Início"**
 4. Edite o nome se quiser e toque em **"Adicionar"**
